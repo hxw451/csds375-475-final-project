@@ -1,4 +1,4 @@
-"""Deterministic synthetic pages, prompt, and scoring rules."""
+"""Create and load synthetic document pages, and score the model's responses."""
 
 import json
 import random
@@ -24,6 +24,7 @@ PROMPT = ('只根据这张中文记录图提取信息。未写明或无法判断
 
 
 def make_pages(font_path):
+    """Draw 24 synthetic pages and return their reference values and source lines."""
     rng = random.Random(375)
     samples = []
     font = ImageFont.truetype(font_path, 23)
@@ -67,6 +68,7 @@ def make_pages(font_path):
 
 
 def load_pages(data_dir):
+    """Load the supplied images in the order listed in reference.json."""
     data_dir = Path(data_dir)
     index = json.loads((data_dir / 'reference.json').read_text(encoding='utf8'))
     samples = []
@@ -74,7 +76,7 @@ def load_pages(data_dir):
         with Image.open(data_dir / row['image']) as image:
             sample = image.convert('RGB')
         if sample.size != (672, 896) or set(row['labels']) != set(FIELDS):
-            raise ValueError(f"Invalid benchmark sample: {row['image']}")
+            raise ValueError(f"{row['image']} must be 672 by 896 pixels and have all seven reference fields.")
         samples.append((sample, row['labels'], row['source_lines']))
     if len(samples) != 24:
         raise ValueError('The benchmark requires 24 pages.')
@@ -82,6 +84,7 @@ def load_pages(data_dir):
 
 
 def parse(text):
+    """Return the seven value-and-quote entries when the response passes the format check."""
     try:
         raw = text.strip()
         if raw.startswith('```') and raw.endswith('```'):
@@ -105,10 +108,13 @@ def parse(text):
 
 
 def quality(samples, outputs):
+    """Count correct values and check quotes against the reference text."""
     scores = {}
+    # A failed response gives no predictions for any of the seven fields.
     parsed = [parse(x) for x in outputs]
     for f in FIELDS:
         pairs = [(labels[f], obj[f]['v'] if obj else None) for (_, labels, _), obj in zip(samples, parsed)]
+        # Average F1 over the classes present in the reference for this field.
         classes = set(t for t, _ in pairs)
         f1 = []
         for c in classes:

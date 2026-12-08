@@ -1,4 +1,4 @@
-"""Build the revised course report from the same-environment GPU measurements."""
+"""Build the three-page report and its figures from the saved benchmark runs."""
 
 import argparse
 import json
@@ -62,7 +62,7 @@ def summary(result):
 def style_axis(ax):
     ax.grid(axis='x', color='#e0e7eb', linewidth=.8)
     ax.set_axisbelow(True)
-    ax.tick_params(axis='both', length=0, labelsize=9, colors='#374151')
+    ax.tick_params(axis='both', length=0, labelsize=10, colors='#374151')
     for spine in ax.spines.values():
         spine.set_visible(False)
     ax.axhline(2.5, linewidth=.8, color='#cbd4dc')
@@ -71,8 +71,8 @@ def style_axis(ax):
 def performance_plot(rows, path):
     fig, axes = plt.subplots(1, 2, figsize=(9.8, 3.02))
     fig.subplots_adjust(left=.24, right=.975, top=.86, bottom=.12, wspace=.19)
-    for ax, metric, axis_title in [(axes[0], 'rate', 'Throughput (pages/min)'),
-                                   (axes[1], 'batch', 'Batch completion (s)')]:
+    for ax, metric, axis_title in [(axes[0], 'rate', 'Pages per minute'),
+                                   (axes[1], 'batch', 'Seconds per batch')]:
         values = [row[metric] for row in rows]
         high = max(max(row['rates']) for row in rows) if metric == 'rate' else max(values)
         for i, (row, value) in enumerate(zip(rows, values)):
@@ -83,7 +83,7 @@ def performance_plot(rows, path):
                 ax.errorbar(value, i, xerr=[[value-low], [upper-value]], capsize=2,
                             fmt='none', ecolor='#192333', lw=1.1)
                 label_at = upper
-            ax.text(label_at+high*.024, i, f'{value:.2f}', va='center', fontsize=9)
+            ax.text(label_at+high*.024, i, f'{value:.2f}', va='center', fontsize=10)
         ax.set_title(axis_title, fontsize=11, fontweight='bold', loc='left', pad=8)
         ax.set(xlim=(0, high*1.2), ylim=(4.62, -.62))
         ax.set_yticks(range(5), [r['name'] for r in rows] if ax is axes[0] else ['']*5)
@@ -99,23 +99,23 @@ def quality_plot(rows, path):
     for i, row in enumerate(rows):
         left = 0
         for metric, color, name in [
-            ('correct', '#176661', 'Correct field'),
-            ('value_errors', '#bd714f', 'Wrong value on valid page'),
-            ('schema_errors', '#d5dce1', 'Fields on schema-invalid page'),
+            ('correct', '#176661', 'Correct value'),
+            ('value_errors', '#edaa8c', 'Wrong value'),
+            ('schema_errors', '#d5dce1', 'Fields from a rejected response'),
         ]:
             value = row[metric]
             ax.barh(i, value, left=left, color=color, height=.56, label=name if i == 0 else None)
-            if metric == 'correct' or value >= 10:
+            if value:
                 ax.text(left+value/2, i, str(value), ha='center', va='center',
-                        color='white' if metric == 'correct' else '#192333', fontsize=9)
+                        color='white' if metric == 'correct' else '#192333', fontsize=10)
             left += value
-        ax.text(171, i, f'{row["accuracy"]:.1%}', va='center', fontsize=9)
+        ax.text(171, i, f'{row["accuracy"]:.1%}', va='center', fontsize=10)
     ax.set(xlim=(0, 186), ylim=(4.65,-.65), xticks=[0, 42, 84, 126, 168])
     ax.set_yticks(range(5), [r['name'] for r in rows])
-    ax.set_xlabel('Field values across 24 pages', fontsize=9)
+    ax.set_xlabel('Number of fields (168 per configuration)', fontsize=10)
     style_axis(ax)
     ax.legend(loc='lower left', bbox_to_anchor=(-.008, 1.04), ncol=3,
-              frameon=False, borderaxespad=0, fontsize=8.5)
+              frameon=False, borderaxespad=0, fontsize=10)
     fig.savefig(path, dpi=240, facecolor='white')
     plt.close(fig)
 
@@ -138,81 +138,85 @@ def build(results_path, output_path, font_path):
     p('FlashAttention and Batching for Chinese Document Extraction', title)
     p('Haotian Wu  |  CSDS 475 · Team 9  |  December 2026', small)
     h('1. Task and data')
-    p('This project uses Qwen3-VL-8B-Instruct [1], a vision-language Transformer, to extract fields from 24 synthetic Chinese medical document images. The benchmark varies the attention backend and batch size and records runtime, peak GPU memory, and extraction accuracy.')
-    p('The images fall into three groups of eight: admission notes, examinations, and operative notes. Their lines are shuffled, and some images have mild blur or rotation. The text used to draw each page supplies the reference values for age, sex, injury mechanism, fracture, vascular injury, amputation, and contamination.')
-    p('Figure 1. Example input and extraction format', label)
+    p('I tested how the attention method and batch size affect Qwen3-VL-8B-Instruct [1], a vision-language Transformer. The model reads a document image and returns structured fields. I measured throughput, time per batch, peak GPU memory, and extraction accuracy.')
+    p('The 24 synthetic Chinese pages include eight admission notes, eight examination notes, and eight operative notes. The text drawn on each page supplies the reference values for age, sex, injury mechanism, fracture, vascular injury, amputation, and contamination. Some pages were blurred or rotated slightly.')
+    p('Figure 1. A sample page and the expected response', label)
     example = [
         Paragraph('<b>Recorded fields</b>', small),
         Paragraph('Age 32 · Female · Cut injury<br/>Fracture present · Amputation absent<br/>Contamination present', small),
-        Paragraph('<b>Expected JSON for fracture</b>', small),
+        Paragraph('<b>Example JSON entry for fracture</b>', small),
         Paragraph('<font name="Courier" size="9">{"fracture": {"v": "yes",<br/> "e": "<font name="ChineseExample">可见骨折</font>"}}</font>', small),
-        Paragraph('The prompt asks for a value and a source quote for each field. This page has no entry for vascular injury, so the value is <b>unknown</b> and the quote is empty.', small),
+        Paragraph('Each field has a value (<b>v</b>) and a quote from the page (<b>e</b>). This page omits vascular injury. For that field, the value is <b>unknown</b> and the quote is empty.', small),
     ]
     sample = Table([[sample_excerpt(ROOT / 'data/pages/page_01.png'), example]], colWidths=[244, 250], hAlign='LEFT')
     sample.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),
                                 ('LEFTPADDING',(0,0),(0,0),0),
                                 ('TOPPADDING',(0,0),(-1,-1),0)]))
     story.append(sample)
-    p('Excerpt from synthetic page 01. All images are 672 × 896 pixels.', small)
+    p('Synthetic admission note (page 01). Each benchmark image is 672 × 896 pixels.', small)
     h('2. Implementation')
-    p('Hugging Face Transformers prepares the inputs and PyTorch runs inference. Each batch passes one or four pages to a single generation call. Eager, scaled dot-product attention (SDPA), and FlashAttention-2 run at batch 1. SDPA and FlashAttention-2 also run at batch 4. All runs use the same checkpoint and prompt, 714 input tokens per page, BF16, greedy decoding, KV caching, and a 384-token generation limit.')
-    p('For a sequence of length <i>L</i>, eager self-attention writes an <i>L</i> × <i>L</i> score matrix per head. FlashAttention-2 computes scores in tiles and updates softmax statistics as it goes [3]. Avoiding the full matrix in global memory reduces traffic and increases arithmetic intensity, the ratio of operations to bytes moved in the roofline model [2]. The experiment used a Windows build for the RTX 5090 [5].')
+    p('Hugging Face Transformers prepares the inputs and PyTorch runs the model. A batch is the group of pages sent to one generation call. I tested eager attention, scaled dot-product attention (SDPA), and FlashAttention-2 with one page per batch, then compared SDPA and FlashAttention-2 with four. The five configurations used the same model weights, prompt, bfloat16 precision, and greedy decoding settings. Each page had 714 input tokens and a limit of 384 generated tokens.')
+    p('For <i>L</i> tokens, eager self-attention stores an <i>L</i> × <i>L</i> score matrix per head. FlashAttention-2 computes scores in tiles and updates the softmax across tiles [3]. Skipping the full matrix in GPU global memory increases arithmetic intensity, the amount of work per byte moved in the roofline model [2].')
 
     story.append(PageBreak())
     h('3. Performance')
-    p('After warm-up, each configuration completed three timed passes. The configuration order varied across rounds. The timer starts before the prepared tensors move to CUDA and stops after GPU synchronization. Model loading, preprocessing, and parsing are outside that interval. The final synchronization makes the CPU wait for GPU work to finish.')
+    p('After warm-up, I ran each configuration three times on the same pages, varying the order across rounds. I started timing each batch before transferring the inputs and waited for the GPU to finish before stopping the timer. Model loading, image preprocessing, and response parsing took place outside this interval.')
     with TemporaryDirectory() as tmp:
         perf_path, quality_path = [Path(tmp)/name for name in ('perf.png', 'quality.png')]
         performance_plot(rows, perf_path)
         quality_plot(rows, quality_path)
-        p('Figure 2. Throughput and wait for a complete batch', label)
+        p('Figure 2. Speed by attention method and batch size', label)
         story.append(Image(str(perf_path), width=504, height=155))
-        p('Throughput uses the median time to process all 24 pages. Whiskers show the range of rates across three passes. The right panel shows the median time to finish one batch.', small)
-        p('Table 1. Full-pass time and GPU resource use', label)
+        p('The left panel uses the median time to process all 24 pages. The thin lines show the range across three runs. The right panel shows the median time to finish one batch of one or four pages.', small)
+        p('Table 1. Time for 24 pages and GPU use', label)
         story.append(table(
-            ['Configuration','24 pages, s<br/>Median (range)','Peak allocated GiB','Mean GPU use'],
-            [[row['name'], f'{median(row["seconds"]):.1f} ({min(row["seconds"]):.1f}–{max(row["seconds"]):.1f})',
+            ['Configuration', 'Seconds for 24 pages<br/>Median (range)', 'Peak GPU<br/>memory (GiB)', 'Mean GPU<br/>utilization'],
+            [[row['name'], f'{median(row["seconds"]):.1f} ({min(row["seconds"]):.1f} to {max(row["seconds"]):.1f})',
               f'{row["memory"]:.2f}', f'{row["util"]:.0f}%' if row['util'] is not None else 'Unavailable']
              for row in rows],
             [155, 134, 115, 100],
         ))
         story.append(Spacer(1, 4))
-        p('Peak CUDA allocation includes model weights. NVML reports device-wide GPU activity, including desktop use.', small)
-        h('Effects of attention backend and batch size')
-        p(f'At batch 1, FlashAttention-2 saved {eager["memory"]-fa1["memory"]:.2f} GiB of peak memory compared with eager attention and took slightly longer. At batch 4, it processed {(fa4["rate"]/sdpa4["rate"]-1)*100:.1f}% more pages per minute than SDPA. The profiler showed FlashAttention calls in the vision encoder and language prefill. With SDPA, language prefill used the math backend [4].')
-        p('With FlashAttention-2, batches of one and four both took about 15 seconds. Batching lets the same weights serve more inputs in each matrix operation. KV caching reuses past keys and values within each response [2]. Tokens within a response still arrive one at a time, while several pages can advance together.')
-        p(f'Windows · RTX 5090 · PyTorch {result["torch"]} · CUDA {result["cuda"]} · Transformers {result["transformers"]} · flash-attn {result["flash_attn"]}', small)
+        p('Peak memory is the most memory PyTorch had allocated in the three runs, including model weights. Utilization covers the whole GPU, including activity from other programs.', small)
+        h('Batching and attention')
+        p('Batching gave the largest throughput gain. With FlashAttention-2, four pages finished in about 15 seconds, close to the time for one page. Batching lets several pages use the same weights in one matrix operation. In all five configurations, a key-value cache reused attention keys and values from earlier tokens in each response [2].')
+        p(f'With one page at a time, FlashAttention-2 used {eager["memory"]-fa1["memory"]:.2f} GiB less peak memory and took slightly longer than eager attention. With four pages at a time, FlashAttention-2 processed {(fa4["rate"]/sdpa4["rate"]-1)*100:.1f}% more pages per minute than SDPA.')
+        p('The profiler confirmed that FlashAttention-2 ran in the vision encoder and when the language model first processed the prompt. SDPA used PyTorch\'s math implementation for that part of the language model [4].')
+        p(f'RTX 5090 on Windows · PyTorch {result["torch"]} · CUDA {result["cuda"]} · Transformers {result["transformers"]} · flash-attn {result["flash_attn"]} [5]', small)
 
         story.append(PageBreak())
         h('4. Extraction quality')
-        p('I scored 168 values per configuration in the final pass. A page that failed JSON schema validation counts as seven incorrect fields.')
-        p('Figure 3. Field accuracy and sources of error', label)
+        p('I scored seven fields on each of the 24 pages in the final pass. If a response failed the JSON format check, all seven fields counted as incorrect.')
+        p('Figure 3. Correct fields and errors by configuration', label)
         story.append(Image(str(quality_path), width=504, height=139))
-        p('Table 2. Output format, field F1, and source quotes', label)
+        p('Table 2. Response format, field scores, and agreement with eager attention', label)
         story.append(table(
-            ['Configuration','Valid JSON<br/>(of 24)','Mean field<br/>macro-F1',
-             'Correct with<br/>source quote','Exact text match<br/>to eager (of 24)'],
+            ['Configuration', 'Valid format<br/>(of 24)', 'Mean field<br/>F1',
+             'Correct with<br/>source quote', 'Exact text matches<br/>to eager (of 24)'],
             [[row['name'], row['valid'], f'{row["f1"]:.3f}',
               f'{row["quote_matches"]}/{row["known"]}', row['text_matches']] for row in rows],
             [145, 70, 82, 96, 111],
         ))
         story.append(Spacer(1, 4))
-        p('F1 averages across reference classes within each field, then across fields. Age uses exact ages as classes. A quote match requires a correct known value and a quote found in the rendered text.', small)
+        p('I averaged F1 across the reference classes for each field, then averaged the seven field scores. Each exact age is a class. The quote column counts correct known values with a quote found in the page’s reference text (126 known values).', small)
         stability = ('Each configuration returned the same text on all three passes.'
                      if all(row['same_outputs_each_pass'] for row in rows)
                      else 'At least one configuration produced different responses across passes.')
         final_sdpa4 = result['runs']['sdpa_4']['passes'][-1]['outputs']
         final_fa4 = result['runs']['fa2_4']['passes'][-1]['outputs']
         changed = [i for i, (a,b) in enumerate(zip(final_sdpa4, final_fa4)) if a != b]
-        if changed == [3] and '"age": "unknown"' in final_sdpa4[3]:
-            p('At batch 4, only page 04 differed. The SDPA response failed the schema check because it used bare strings for unknown fields. FlashAttention-2 used the required JSON objects.')
+        if changed == [3] and '"age": "unknown"' in final_sdpa4[3] and fa4['valid'] > sdpa4['valid']:
+            correct_on_page = fa4['correct'] - sdpa4['correct']
+            p('Only page 04 differed at batch size 4. SDPA wrote <font name="Courier" size="9">"age": "unknown"</font>, '
+              'which failed the format check. The format requires a value and quote in every field. '
+              f'FlashAttention-2 passed the check and got {correct_on_page} of the 7 fields right.')
         else:
             p(stability)
         if all('未见骨折' in result['runs'][key]['passes'][-1]['outputs'][4] and row['unknown_to_no'] == 1
                for key, row in runs.items()):
-            p('On page 05, all configurations used “no fracture” as evidence that amputation was absent. The page left amputation unmentioned.')
+            p('On page 05, all five configurations used “no fracture” to mark amputation as absent. The page left amputation unmentioned, so the correct value was unknown.')
         h('5. Conclusion')
-        p(f'Batching gave the largest throughput gain. FlashAttention-2 at batch 4 processed {fa4["rate"]:.2f} pages/min and matched the eager baseline on all 24 responses. Eager attention had the shortest single-page latency. The measurements describe one model and GPU on controlled synthetic pages. Extraction accuracy on real scans remains open.')
+        p('FlashAttention-2 with four pages per batch gave the highest throughput and matched all 24 eager responses. Eager attention finished a single page sooner. The results cover one model and GPU on synthetic pages. Accuracy on real scans remains open.')
         h('References')
         reference_style = type(small)('references', parent=small, leading=10.5, spaceAfter=3)
         for reference in [
@@ -235,8 +239,10 @@ def build(results_path, output_path, font_path):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--results', type=Path, default=ROOT / 'results/benchmark.json')
-    parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--font', type=Path, default=Path('C:/Windows/Fonts/simhei.ttf'))
+    parser.add_argument('--results', type=Path, default=ROOT / 'results/benchmark.json',
+                        help='saved benchmark JSON (default: results/benchmark.json)')
+    parser.add_argument('--output', type=Path, required=True, help='path for the completed PDF')
+    parser.add_argument('--font', type=Path, default=Path('C:/Windows/Fonts/simhei.ttf'),
+                        help='Chinese TrueType font for Figure 1 (default: Windows SimHei)')
     args = parser.parse_args()
     build(args.results, args.output, args.font)

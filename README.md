@@ -2,17 +2,21 @@
 
 Haotian Wu · CSDS 475 Final Project · Team 9
 
+This project compares PyTorch inference speed, GPU memory use, and extraction accuracy on 24 synthetic Chinese medical document pages. The model is Qwen3-VL-8B-Instruct, a vision-language Transformer. Running four pages together produced the largest throughput gain.
+
 ## Experiment
 
-This project measures how attention backend and batch size affect a vision-language Transformer running Chinese document extraction. The 24 synthetic pages use admission, examination, and operative-note layouts. The generator stores reference values for age, sex, injury mechanism, fracture, vascular injury, amputation, and contamination. The prompt requests a value and a quote from the page for each field.
+The 24 pages include eight admission notes, eight examination notes, and eight operative notes. The prompt asks the model for seven field values and a quote from the page to support each one. It uses `unknown` for information the page leaves out or makes unclear. [Browse the sample pages](data/Synthetic_Pages.pdf).
 
-PyTorch runs Qwen3-VL-8B-Instruct with eager attention, scaled dot-product attention (SDPA), or FlashAttention-2 at batch 1. SDPA and FlashAttention-2 also run at batch 4. All five configurations use the same checkpoint, inputs, prompt, BF16 precision, greedy decoding, and KV caching. After warm-up, each configuration completes three timed passes, with a GPU synchronization at the end of each batch. The timer covers the transfer of prepared tensors to the GPU and generation. Model loading, preprocessing, and output parsing happen outside the timed interval.
+A batch is the set of pages processed in one generation call. I tested eager attention, scaled dot-product attention (SDPA), and FlashAttention-2 with one page per batch. I also tested SDPA and FlashAttention-2 with four pages per batch. Each configuration used the same model weights, pages, prompt, bfloat16 precision, and greedy decoding settings.
 
-Eager attention writes the full score matrix. FlashAttention-2 computes scores in tiles and maintains running softmax statistics across tiles, reducing data movement to and from GPU global memory. Batching lets several pages share the same weight reads within each generation step. KV caching reuses attention keys and values from earlier tokens in the same response.
+Eager attention creates the full matrix of attention scores. FlashAttention-2 computes the scores in tiles and updates the softmax across tiles, reducing transfers to and from GPU global memory. Batching lets several pages use the same weights in one matrix operation. A key-value (KV) cache reuses the keys and values calculated for earlier tokens in each response.
+
+After warm-up, each configuration processed all 24 pages three times. The program times each batch from input transfer to the end of GPU generation. Model loading, image preprocessing, and response parsing happen outside this interval.
 
 ## Results
 
-| Configuration | Pages/min | Median batch time (s) | Peak allocated GPU memory (GiB) | Correct fields |
+| Configuration | Pages per minute | Median seconds per batch | Peak GPU memory (GiB) | Correct fields |
 | --- | ---: | ---: | ---: | ---: |
 | Eager, batch 1 | 4.06 | 14.87 | 17.24 | 149/168 |
 | SDPA, batch 1 | 3.96 | 15.53 | 16.69 | 143/168 |
@@ -20,41 +24,38 @@ Eager attention writes the full score matrix. FlashAttention-2 computes scores i
 | SDPA, batch 4 | 14.67 | 16.32 | 17.71 | 143/168 |
 | FlashAttention-2, batch 4 | 15.97 | 15.02 | 17.16 | 149/168 |
 
-Throughput uses the median of three 24-page pass times. Peak memory includes the model weights. A response that fails the JSON schema check counts as seven incorrect fields. The results JSON stores accuracy counts and macro-F1 for each field.
+Pages per minute comes from the median time to process all 24 pages. Seconds per batch measures how long it takes to finish one group of one or four pages. Peak memory is the most memory PyTorch had allocated during the three runs, including the model weights.
 
-At batch 1, FlashAttention-2 used 0.69 GiB less peak memory than eager attention, and eager finished each page sooner. Batching gave the largest throughput gain. At batch 4, FlashAttention-2 processed 8.9% more pages per minute than SDPA. The profiler confirmed that FlashAttention ran in the vision encoder and language prefill. The SDPA configuration used PyTorch's math backend for language prefill.
+- With FlashAttention-2, a batch of four pages took about as long as a batch of one. At batch size 4, FlashAttention-2 processed 8.9% more pages per minute than SDPA.
+- At batch size 1, eager attention finished each page sooner. FlashAttention-2 used 0.69 GiB less peak memory. Profiling the initial forward pass confirmed FlashAttention-2 ran in the vision encoder and as the language model first processed the prompt. SDPA used PyTorch's math implementation for that part of the language model.
+- The final pass scored 168 field values per configuration. A response in the wrong JSON format counts as seven incorrect values. At batch size 4, the two methods returned identical text on 23 pages. On the remaining page, SDPA used plain strings for unknown values and failed the format check. FlashAttention-2 got six fields right and matched all 24 eager responses.
 
-FlashAttention-2 at batch 4 matched all 24 eager responses. Its six-field advantage over SDPA at batch 4 came from one page where SDPA returned unknown values in the wrong JSON format. On another page, every configuration used “no fracture” as evidence that amputation was absent. The page left amputation unmentioned. These results describe one model and GPU on controlled synthetic pages. Accuracy on real scans remains open.
+These measurements cover one model and GPU on synthetic pages. The report includes a second error example, a breakdown of the extraction scores, and figures for the GPU measurements. [Read the three-page report](report/Final_Project_Report.pdf).
 
-## Files
+## Check the saved results
 
-| Path | Contents |
-| --- | --- |
-| [report/Final_Project_Report.pdf](report/Final_Project_Report.pdf) | Three-page report with figures, field-level results, and references |
-| [data/Synthetic_Pages.pdf](data/Synthetic_Pages.pdf) | Browse all 24 synthetic pages |
-| `data/pages/` and [data/reference.json](data/reference.json) | Exact PNG inputs in benchmark order, field labels, and source lines |
-| [results/benchmark.json](results/benchmark.json) | Three passes per configuration, with timings, memory, profiler counts, and generated responses |
-| [src/benchmark.py](src/benchmark.py) | Runs all five configurations and checks prefill operators |
-| [src/dataset.py](src/dataset.py) | Synthetic page generator, prompt, JSON validation, and scoring |
-| [src/check_cuda.py](src/check_cuda.py) | Checks BF16 FlashAttention-2 output against PyTorch's math backend |
-| [src/verify_results.py](src/verify_results.py) | Recomputes extraction scores and summarizes recorded timings without a GPU |
-| [src/build_report.py](src/build_report.py) | Rebuilds the report from the benchmark record |
-
-## Verify the results or rebuild the report
-
-The saved runs can be checked with Python on a CPU. Clone the repository, then run the following commands in its root directory. The last command rebuilds the PDF from the same JSON. It uses Windows SimHei by default. On other systems, pass a Chinese TrueType font to `--font`.
+From the repository root, run these PowerShell commands to check the saved results on a CPU. The script recomputes the extraction scores and adds the batch times to check the total for each pass. [Install uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```powershell
 uv venv --python 3.11 .venv-report
 $report = ".\.venv-report\Scripts\python.exe"
 uv pip install --python $report -r requirements-report.txt
 & $report src/verify_results.py
+```
+
+The same environment can rebuild the PDF. The script uses Windows SimHei for the Chinese quote in Figure 1. If SimHei is unavailable, pass the path to a Chinese TrueType font with `--font`.
+
+```powershell
 & $report src/build_report.py --output local/Final_Project_Report.pdf
 ```
 
-## Reproduce the GPU experiment
+## Rerun the GPU benchmark
 
-The measured setup used Windows, Python 3.11.14, an RTX 5090, PyTorch 2.11.0 with CUDA 13.0, and FlashAttention-2 2.8.3. The commands below use [uv](https://docs.astral.sh/uv/getting-started/installation/) and the matching [Windows wheel for sm_120](https://github.com/PLISGOOD/flash-attention-windows-wheels/releases/tag/v2.8.3). The model requires about 18 GB of download space and peaked at 17.71 GiB of allocated GPU memory, plus CUDA and display overhead.
+The timing setup used Windows, Python 3.11.14, an RTX 5090, PyTorch 2.11.0 with CUDA 13.0, and FlashAttention-2 2.8.3. The model download is about 18 GB. PyTorch reported a peak of 17.71 GiB. The system also needs GPU memory for CUDA and the display.
+
+### 1. Install and check FlashAttention-2
+
+These commands install PyTorch and the matching FlashAttention-2 wheel for this Windows setup. `check_cuda.py` compares the CUDA kernel's output with PyTorch's math implementation. [Windows wheel release](https://github.com/PLISGOOD/flash-attention-windows-wheels/releases/tag/v2.8.3).
 
 ```powershell
 uv venv --python 3.11.14 .venv-gpu
@@ -65,7 +66,9 @@ uv pip install --python $gpu --no-deps "https://github.com/PLISGOOD/flash-attent
 & $gpu src/check_cuda.py
 ```
 
-Download the pinned model snapshot once. A cached copy of the same revision also works. The full benchmark took about an hour on the test machine.
+### 2. Get the model and run all five configurations
+
+Download the specified revision once. If you already have that revision, point `$model` to the local model folder. The full run took about an hour on the RTX 5090. It saves to a new file after each pass.
 
 ```powershell
 $revision = "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b"
@@ -75,6 +78,18 @@ $model = ".\models\$revision"
 & $gpu src/verify_results.py --results local/benchmark_reproduction.json
 ```
 
-The benchmark uses the delivered images directly, varies configuration order across rounds, and saves the raw timings and responses after each pass. Timings vary with GPU load and software versions. The report describes the recorded RTX 5090 runs.
+## Files
+
+| File or folder | Contents |
+| --- | --- |
+| [Report PDF](report/Final_Project_Report.pdf) | Three-page report with figures and references |
+| [Sample pages PDF](data/Synthetic_Pages.pdf) | The 24 synthetic pages in reading order |
+| [Page images](data/pages) and [reference labels](data/reference.json) | The actual PNG inputs, the correct field values, and the lines used to label each page |
+| [Benchmark record](results/benchmark.json) | Results for all five configurations, including batch times and the model's responses |
+| [Benchmark](src/benchmark.py) and [CUDA check](src/check_cuda.py) | Run the experiment and check the FlashAttention-2 kernel |
+| [Dataset and scoring](src/dataset.py) | Page generator, extraction prompt, and scoring rules |
+| [Result check](src/verify_results.py) and [report builder](src/build_report.py) | Check the saved scores or rebuild the PDF |
+
+In the benchmark record, `runs` contains five configurations. For example, `fa2_4` means FlashAttention-2 with four pages per batch. Each configuration has three entries under `passes`. The responses in `outputs` follow the order in `data/reference.json`. The `profile_ops` counts identify the attention kernels observed during the initial forward pass.
 
 AI assistance was used for experiment design, coding, and report preparation.

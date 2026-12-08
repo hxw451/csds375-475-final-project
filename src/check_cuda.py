@@ -1,4 +1,4 @@
-"""Validate the BF16 FlashAttention-2 CUDA kernel against PyTorch SDPA math."""
+"""Compare bfloat16 FlashAttention-2 output with PyTorch's math implementation."""
 
 import json
 import flash_attn
@@ -8,6 +8,7 @@ from torch.nn.attention import SDPBackend, sdpa_kernel
 
 @torch.inference_mode()
 def verify_kernel():
+    """Check outputs with and without a causal mask against the same reference."""
     torch.manual_seed(375)
     q, k, v = (torch.randn(2, 512, 8, 128, device='cuda', dtype=torch.bfloat16)
                for _ in range(3))

@@ -1,4 +1,4 @@
-"""Sample device-wide GPU activity using Windows NVML."""
+"""Sample utilization for the whole GPU using NVIDIA's Windows library."""
 
 from contextlib import contextmanager
 import ctypes
@@ -7,6 +7,7 @@ from threading import Event, Thread
 
 @contextmanager
 def sample_utilization(samples):
+    """Append utilization readings every half second when the driver exposes them."""
     class Utilization(ctypes.Structure):
         _fields_ = [('gpu', ctypes.c_uint), ('memory', ctypes.c_uint)]
 
