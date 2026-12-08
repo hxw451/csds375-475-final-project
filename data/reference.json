@@ -1,0 +1,464 @@
+[
+  {
+    "image": "pages/page_01.png",
+    "labels": {
+      "age": 32,
+      "sex": "female",
+      "mechanism": "cut",
+      "fracture": "yes",
+      "vascular": "unknown",
+      "amputation": "no",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：32 岁",
+      "性别：女",
+      "受伤经过：刀具割伤",
+      "可见骨折",
+      "无创伤性离断",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_02.png",
+    "labels": {
+      "age": 23,
+      "sex": "male",
+      "mechanism": "crush",
+      "fracture": "yes",
+      "vascular": "no",
+      "amputation": "unknown",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：23 岁",
+      "性别：男",
+      "受伤经过：重物挤压",
+      "可见骨折",
+      "未见血管损伤",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_03.png",
+    "labels": {
+      "age": 44,
+      "sex": "male",
+      "mechanism": "traffic",
+      "fracture": "no",
+      "vascular": "yes",
+      "amputation": "unknown",
+      "contamination": "no"
+    },
+    "source_lines": [
+      "年龄：44 岁",
+      "性别：男",
+      "受伤经过：交通事故",
+      "未见骨折",
+      "存在血管损伤",
+      "伤口无明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_04.png",
+    "labels": {
+      "age": "unknown",
+      "sex": "male",
+      "mechanism": "traffic",
+      "fracture": "unknown",
+      "vascular": "unknown",
+      "amputation": "no",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "性别：男",
+      "受伤经过：交通事故",
+      "无创伤性离断",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_05.png",
+    "labels": {
+      "age": 62,
+      "sex": "female",
+      "mechanism": "fall",
+      "fracture": "no",
+      "vascular": "unknown",
+      "amputation": "unknown",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：62 岁",
+      "性别：女",
+      "受伤经过：跌倒受伤",
+      "未见骨折",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_06.png",
+    "labels": {
+      "age": 40,
+      "sex": "female",
+      "mechanism": "fall",
+      "fracture": "yes",
+      "vascular": "unknown",
+      "amputation": "unknown",
+      "contamination": "unknown"
+    },
+    "source_lines": [
+      "年龄：40 岁",
+      "性别：女",
+      "受伤经过：跌倒受伤",
+      "可见骨折"
+    ]
+  },
+  {
+    "image": "pages/page_07.png",
+    "labels": {
+      "age": "unknown",
+      "sex": "female",
+      "mechanism": "cut",
+      "fracture": "unknown",
+      "vascular": "no",
+      "amputation": "yes",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "性别：女",
+      "受伤经过：刀具割伤",
+      "未见血管损伤",
+      "存在创伤性离断",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_08.png",
+    "labels": {
+      "age": 51,
+      "sex": "male",
+      "mechanism": "traffic",
+      "fracture": "yes",
+      "vascular": "unknown",
+      "amputation": "no",
+      "contamination": "no"
+    },
+    "source_lines": [
+      "年龄：51 岁",
+      "性别：男",
+      "受伤经过：交通事故",
+      "可见骨折",
+      "无创伤性离断",
+      "伤口无明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_09.png",
+    "labels": {
+      "age": 19,
+      "sex": "female",
+      "mechanism": "crush",
+      "fracture": "no",
+      "vascular": "yes",
+      "amputation": "unknown",
+      "contamination": "unknown"
+    },
+    "source_lines": [
+      "年龄：19 岁",
+      "性别：女",
+      "受伤经过：重物挤压",
+      "未见骨折",
+      "存在血管损伤"
+    ]
+  },
+  {
+    "image": "pages/page_10.png",
+    "labels": {
+      "age": 28,
+      "sex": "female",
+      "mechanism": "traffic",
+      "fracture": "unknown",
+      "vascular": "yes",
+      "amputation": "yes",
+      "contamination": "unknown"
+    },
+    "source_lines": [
+      "年龄：28 岁",
+      "性别：女",
+      "受伤经过：交通事故",
+      "存在血管损伤",
+      "存在创伤性离断"
+    ]
+  },
+  {
+    "image": "pages/page_11.png",
+    "labels": {
+      "age": 34,
+      "sex": "female",
+      "mechanism": "traffic",
+      "fracture": "no",
+      "vascular": "unknown",
+      "amputation": "no",
+      "contamination": "no"
+    },
+    "source_lines": [
+      "年龄：34 岁",
+      "性别：女",
+      "受伤经过：交通事故",
+      "未见骨折",
+      "无创伤性离断",
+      "伤口无明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_12.png",
+    "labels": {
+      "age": 64,
+      "sex": "female",
+      "mechanism": "fall",
+      "fracture": "no",
+      "vascular": "no",
+      "amputation": "unknown",
+      "contamination": "unknown"
+    },
+    "source_lines": [
+      "年龄：64 岁",
+      "性别：女",
+      "受伤经过：跌倒受伤",
+      "未见骨折",
+      "未见血管损伤"
+    ]
+  },
+  {
+    "image": "pages/page_13.png",
+    "labels": {
+      "age": 54,
+      "sex": "female",
+      "mechanism": "fall",
+      "fracture": "unknown",
+      "vascular": "no",
+      "amputation": "no",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：54 岁",
+      "性别：女",
+      "受伤经过：跌倒受伤",
+      "未见血管损伤",
+      "无创伤性离断",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_14.png",
+    "labels": {
+      "age": 18,
+      "sex": "male",
+      "mechanism": "crush",
+      "fracture": "unknown",
+      "vascular": "no",
+      "amputation": "yes",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：18 岁",
+      "性别：男",
+      "受伤经过：重物挤压",
+      "未见血管损伤",
+      "存在创伤性离断",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_15.png",
+    "labels": {
+      "age": 27,
+      "sex": "male",
+      "mechanism": "fall",
+      "fracture": "unknown",
+      "vascular": "no",
+      "amputation": "no",
+      "contamination": "unknown"
+    },
+    "source_lines": [
+      "年龄：27 岁",
+      "性别：男",
+      "受伤经过：跌倒受伤",
+      "未见血管损伤",
+      "无创伤性离断"
+    ]
+  },
+  {
+    "image": "pages/page_16.png",
+    "labels": {
+      "age": 59,
+      "sex": "female",
+      "mechanism": "unknown",
+      "fracture": "unknown",
+      "vascular": "no",
+      "amputation": "unknown",
+      "contamination": "unknown"
+    },
+    "source_lines": [
+      "年龄：59 岁",
+      "性别：女",
+      "未见血管损伤"
+    ]
+  },
+  {
+    "image": "pages/page_17.png",
+    "labels": {
+      "age": 34,
+      "sex": "male",
+      "mechanism": "cut",
+      "fracture": "yes",
+      "vascular": "no",
+      "amputation": "yes",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：34 岁",
+      "性别：男",
+      "受伤经过：刀具割伤",
+      "可见骨折",
+      "未见血管损伤",
+      "存在创伤性离断",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_18.png",
+    "labels": {
+      "age": 31,
+      "sex": "female",
+      "mechanism": "crush",
+      "fracture": "unknown",
+      "vascular": "unknown",
+      "amputation": "unknown",
+      "contamination": "no"
+    },
+    "source_lines": [
+      "年龄：31 岁",
+      "性别：女",
+      "受伤经过：重物挤压",
+      "伤口无明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_19.png",
+    "labels": {
+      "age": 77,
+      "sex": "male",
+      "mechanism": "fall",
+      "fracture": "no",
+      "vascular": "unknown",
+      "amputation": "unknown",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：77 岁",
+      "性别：男",
+      "受伤经过：跌倒受伤",
+      "未见骨折",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_20.png",
+    "labels": {
+      "age": 55,
+      "sex": "male",
+      "mechanism": "crush",
+      "fracture": "unknown",
+      "vascular": "yes",
+      "amputation": "no",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：55 岁",
+      "性别：男",
+      "受伤经过：重物挤压",
+      "存在血管损伤",
+      "无创伤性离断",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_21.png",
+    "labels": {
+      "age": 48,
+      "sex": "female",
+      "mechanism": "unknown",
+      "fracture": "no",
+      "vascular": "yes",
+      "amputation": "no",
+      "contamination": "no"
+    },
+    "source_lines": [
+      "年龄：48 岁",
+      "性别：女",
+      "未见骨折",
+      "存在血管损伤",
+      "无创伤性离断",
+      "伤口无明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_22.png",
+    "labels": {
+      "age": 39,
+      "sex": "male",
+      "mechanism": "fall",
+      "fracture": "unknown",
+      "vascular": "no",
+      "amputation": "yes",
+      "contamination": "unknown"
+    },
+    "source_lines": [
+      "年龄：39 岁",
+      "性别：男",
+      "受伤经过：跌倒受伤",
+      "未见血管损伤",
+      "存在创伤性离断"
+    ]
+  },
+  {
+    "image": "pages/page_23.png",
+    "labels": {
+      "age": 56,
+      "sex": "male",
+      "mechanism": "crush",
+      "fracture": "unknown",
+      "vascular": "unknown",
+      "amputation": "no",
+      "contamination": "yes"
+    },
+    "source_lines": [
+      "年龄：56 岁",
+      "性别：男",
+      "受伤经过：重物挤压",
+      "无创伤性离断",
+      "伤口有明显污染"
+    ]
+  },
+  {
+    "image": "pages/page_24.png",
+    "labels": {
+      "age": "unknown",
+      "sex": "female",
+      "mechanism": "fall",
+      "fracture": "no",
+      "vascular": "yes",
+      "amputation": "unknown",
+      "contamination": "no"
+    },
+    "source_lines": [
+      "性别：女",
+      "受伤经过：跌倒受伤",
+      "未见骨折",
+      "存在血管损伤",
+      "伤口无明显污染"
+    ]
+  }
+]

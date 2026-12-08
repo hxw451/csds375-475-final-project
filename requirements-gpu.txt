@@ -1,0 +1,6 @@
+accelerate==1.16.0
+einops==0.8.2
+numpy==2.4.6
+pillow==13.0.0
+tokenizers==0.22.2
+transformers==5.10.0
