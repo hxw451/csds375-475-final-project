@@ -136,10 +136,10 @@ def build(results_path, output_path, font_path):
 
     p('CASE WESTERN RESERVE UNIVERSITY  /  CSDS 375/475', label)
     p('FlashAttention and Batching for Chinese Document Extraction', title)
-    p('Haotian Wu  |  Final Project Report  |  December 2026', small)
+    p('Haotian Wu  |  CSDS 475 · Team 9  |  December 2026', small)
     h('1. Task and data')
-    p('This project uses Qwen3-VL-8B-Instruct [1] to extract fields from 24 synthetic Chinese medical document images. The benchmark varies the attention backend and batch size and records runtime, peak GPU memory, and extraction accuracy.')
-    p('The images fall into three groups of eight: admission notes, examinations, and operative notes. They share a template with shuffled lines. Some have mild blur or rotation. The source text provides reference values for age, sex, injury mechanism, fracture, vascular injury, amputation, and contamination.')
+    p('This project uses Qwen3-VL-8B-Instruct [1], a vision-language Transformer, to extract fields from 24 synthetic Chinese medical document images. The benchmark varies the attention backend and batch size and records runtime, peak GPU memory, and extraction accuracy.')
+    p('The images fall into three groups of eight: admission notes, examinations, and operative notes. Their lines are shuffled, and some images have mild blur or rotation. The text used to draw each page supplies the reference values for age, sex, injury mechanism, fracture, vascular injury, amputation, and contamination.')
     p('Figure 1. Example input and extraction format', label)
     example = [
         Paragraph('<b>Recorded fields</b>', small),
@@ -155,8 +155,8 @@ def build(results_path, output_path, font_path):
     story.append(sample)
     p('Excerpt from synthetic page 01. All images are 672 × 896 pixels.', small)
     h('2. Implementation')
-    p('The benchmark uses Hugging Face Transformers to prepare inputs and PyTorch to run the model. It switches backends on one loaded checkpoint. Eager, SDPA, and FlashAttention-2 run at batch 1. SDPA and FlashAttention-2 also run at batch 4. Each page uses the same Chinese prompt and 714 input tokens. All runs use BF16, greedy decoding, KV caching, and a limit of 384 new tokens.')
-    p('Eager attention stores the score matrix in GPU memory. FlashAttention-2 computes scores in tiles and updates the softmax statistics as it goes [3]. Keeping the intermediate scores on chip reduces memory traffic and raises the amount of computation per byte moved, the quantity used in the roofline model [2]. The experiment used a Windows build for the RTX 5090 [5].')
+    p('Hugging Face Transformers prepares the inputs and PyTorch runs inference. Each batch passes one or four pages to a single generation call. Eager, scaled dot-product attention (SDPA), and FlashAttention-2 run at batch 1. SDPA and FlashAttention-2 also run at batch 4. All runs use the same checkpoint and prompt, 714 input tokens per page, BF16, greedy decoding, KV caching, and a 384-token generation limit.')
+    p('For a sequence of length <i>L</i>, eager self-attention writes an <i>L</i> × <i>L</i> score matrix per head. FlashAttention-2 computes scores in tiles and updates softmax statistics as it goes [3]. Avoiding the full matrix in global memory reduces traffic and increases arithmetic intensity, the ratio of operations to bytes moved in the roofline model [2]. The experiment used a Windows build for the RTX 5090 [5].')
 
     story.append(PageBreak())
     h('3. Performance')
@@ -180,7 +180,7 @@ def build(results_path, output_path, font_path):
         p('Peak CUDA allocation includes model weights. NVML reports device-wide GPU activity, including desktop use.', small)
         h('Effects of attention backend and batch size')
         p(f'At batch 1, FlashAttention-2 saved {eager["memory"]-fa1["memory"]:.2f} GiB of peak memory compared with eager attention and took slightly longer. At batch 4, it processed {(fa4["rate"]/sdpa4["rate"]-1)*100:.1f}% more pages per minute than SDPA. The profiler showed FlashAttention calls in the vision encoder and language prefill. With SDPA, language prefill used the math backend [4].')
-        p(f'With FlashAttention-2, batches of one and four both took about 15 seconds. Four pages can advance together at each decode step and share weight reads. KV caching reuses past keys and values within each response [2], which still generates one token at a time. In this test, batching increased throughput with little change in the wait per batch.')
+        p('With FlashAttention-2, batches of one and four both took about 15 seconds. Batching lets the same weights serve more inputs in each matrix operation. KV caching reuses past keys and values within each response [2]. Tokens within a response still arrive one at a time, while several pages can advance together.')
         p(f'Windows · RTX 5090 · PyTorch {result["torch"]} · CUDA {result["cuda"]} · Transformers {result["transformers"]} · flash-attn {result["flash_attn"]}', small)
 
         story.append(PageBreak())
@@ -201,14 +201,18 @@ def build(results_path, output_path, font_path):
         stability = ('Each configuration returned the same text on all three passes.'
                      if all(row['same_outputs_each_pass'] for row in rows)
                      else 'At least one configuration produced different responses across passes.')
-        p(stability)
         final_sdpa4 = result['runs']['sdpa_4']['passes'][-1]['outputs']
         final_fa4 = result['runs']['fa2_4']['passes'][-1]['outputs']
         changed = [i for i, (a,b) in enumerate(zip(final_sdpa4, final_fa4)) if a != b]
         if changed == [3] and '"age": "unknown"' in final_sdpa4[3]:
-            p('At batch 4, only page 04 differed. SDPA returned some unknown fields as strings, which failed the schema check. FlashAttention-2 returned the requested JSON objects.')
+            p('At batch 4, only page 04 differed. The SDPA response failed the schema check because it used bare strings for unknown fields. FlashAttention-2 used the required JSON objects.')
+        else:
+            p(stability)
+        if all('未见骨折' in result['runs'][key]['passes'][-1]['outputs'][4] and row['unknown_to_no'] == 1
+               for key, row in runs.items()):
+            p('On page 05, all configurations used “no fracture” as evidence that amputation was absent. The page left amputation unmentioned.')
         h('5. Conclusion')
-        p(f'Batching gave the largest throughput gain on these synthetic pages. FlashAttention-2 at batch 4 processed {fa4["rate"]:.2f} pages/min and matched the eager baseline on all 24 responses. For single-page inference, eager attention had the shortest median latency.')
+        p(f'Batching gave the largest throughput gain. FlashAttention-2 at batch 4 processed {fa4["rate"]:.2f} pages/min and matched the eager baseline on all 24 responses. Eager attention had the shortest single-page latency. The measurements describe one model and GPU on controlled synthetic pages. Extraction accuracy on real scans remains open.')
         h('References')
         reference_style = type(small)('references', parent=small, leading=10.5, spaceAfter=3)
         for reference in [

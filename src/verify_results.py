@@ -1,0 +1,71 @@
+"""Check stored timings and recompute extraction scores on the CPU."""
+
+import argparse
+import json
+from math import isclose
+from pathlib import Path
+from statistics import median
+
+from dataset import FIELDS, load_pages, quality
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIGURATIONS = {
+    'eager_1': 1,
+    'sdpa_1': 1,
+    'fa2_1': 1,
+    'sdpa_4': 4,
+    'fa2_4': 4,
+}
+
+
+def same_scores(computed, saved):
+    if isinstance(computed, dict):
+        return computed.keys() == saved.keys() and all(
+            same_scores(value, saved[key]) for key, value in computed.items()
+        )
+    if isinstance(computed, float):
+        return isclose(computed, saved, rel_tol=0, abs_tol=1e-12)
+    return computed == saved
+
+
+def verify(results_path, data_dir):
+    samples = load_pages(data_dir)
+    result = json.loads(results_path.read_text(encoding='utf8'))
+    pages = len(samples)
+    if not result['complete'] or result['pages'] != pages or result['repeats'] != 3:
+        raise ValueError('Expected a completed three-pass benchmark on the supplied pages.')
+    if set(result['runs']) != set(CONFIGURATIONS):
+        raise ValueError('Expected all five backend and batch-size configurations.')
+
+    print(f'{"Configuration":<15} {"Pages/min":>9} {"Batch (s)":>10} {"Peak GiB":>9} {"Correct":>9}')
+    for key, batch_size in CONFIGURATIONS.items():
+        passes = result['runs'][key]['passes']
+        if len(passes) != result['repeats']:
+            raise ValueError(f'{key}: missing timed passes')
+        for i, record in enumerate(passes, 1):
+            times = record['batch_seconds']
+            label = f'{key}, pass {i}'
+            if len(times) != pages // batch_size or any(t <= 0 for t in times):
+                raise ValueError(f'{label}: invalid batch timings')
+            if not isclose(sum(times), record['seconds'], rel_tol=1e-9):
+                raise ValueError(f'{label}: batch timings do not sum to pass time')
+            outputs = record['outputs']
+            if len(outputs) != pages or not same_scores(quality(samples, outputs), record['quality']):
+                raise ValueError(f'{label}: extraction scores do not match the reference')
+
+        rate = pages * 60 / median(record['seconds'] for record in passes)
+        latency = median(t for record in passes for t in record['batch_seconds'])
+        memory = max(record['peak_gib'] for record in passes)
+        correct = sum(field['correct'] for field in passes[-1]['quality']['scores'].values())
+        count = f'{correct}/{pages * len(FIELDS)}'
+        print(f'{key:<15} {rate:9.2f} {latency:10.2f} {memory:9.2f} {count:>9}')
+    print(f'Checked {len(CONFIGURATIONS) * result["repeats"]} saved passes.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--results', type=Path, default=ROOT / 'results/benchmark.json')
+    parser.add_argument('--data', type=Path, default=ROOT / 'data')
+    args = parser.parse_args()
+    verify(args.results, args.data)
