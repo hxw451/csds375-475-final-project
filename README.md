@@ -2,23 +2,13 @@
 
 Haotian Wu · CSDS 475 Final Project · Team 9
 
-The project measures how attention backend and batch size affect inference on one pretrained vision-language Transformer, Qwen3-VL-8B-Instruct. The PyTorch benchmark compares eager attention, SDPA, and FlashAttention-2 at batch 1, then compares SDPA and FlashAttention-2 at batch 4. The five configurations share the same model checkpoint, inputs, prompt, precision, and generation settings.
+## Experiment
 
-## Files
+This project measures how attention backend and batch size affect a vision-language Transformer running Chinese document extraction. The 24 synthetic pages use admission, examination, and operative-note layouts. The generator stores reference values for age, sex, injury mechanism, fracture, vascular injury, amputation, and contamination. The prompt requests a value and a quote from the page for each field.
 
-| Path | Contents |
-| --- | --- |
-| [report/Final_Project_Report.pdf](report/Final_Project_Report.pdf) | Three-page report with the experiment design, figures, and interpretation |
-| [data/Synthetic_Pages.pdf](data/Synthetic_Pages.pdf) | Browse all 24 synthetic pages |
-| `data/pages/` and [data/reference.json](data/reference.json) | Exact PNG inputs in benchmark order, field labels, and source lines |
-| [results/benchmark.json](results/benchmark.json) | Three passes per configuration, with timings, memory, profiler counts, and generated responses |
-| [src/benchmark.py](src/benchmark.py) | Runs all five configurations and checks prefill operators |
-| [src/dataset.py](src/dataset.py) | Synthetic page generator, prompt, JSON validation, and scoring |
-| [src/check_cuda.py](src/check_cuda.py) | Checks BF16 FlashAttention-2 output against PyTorch's math backend |
-| [src/verify_results.py](src/verify_results.py) | Recomputes extraction scores and summarizes recorded timings without a GPU |
-| [src/build_report.py](src/build_report.py) | Rebuilds the report from the benchmark record |
+PyTorch runs Qwen3-VL-8B-Instruct with eager attention, scaled dot-product attention (SDPA), or FlashAttention-2 at batch 1. SDPA and FlashAttention-2 also run at batch 4. All five configurations use the same checkpoint, inputs, prompt, BF16 precision, greedy decoding, and KV caching. After warm-up, each configuration completes three timed passes, with a GPU synchronization at the end of each batch. The timer covers the transfer of prepared tensors to the GPU and generation. Model loading, preprocessing, and output parsing happen outside the timed interval.
 
-The 24 synthetic pages use admission, examination, and operative-note layouts. The generator records reference values for age, sex, injury mechanism, fracture, vascular injury, amputation, and contamination. The extraction scores describe this synthetic test set.
+Eager attention writes the full score matrix. FlashAttention-2 computes scores in tiles and maintains running softmax statistics across tiles, reducing data movement to and from GPU global memory. Batching lets several pages share the same weight reads within each generation step. KV caching reuses attention keys and values from earlier tokens in the same response.
 
 ## Results
 
@@ -30,7 +20,25 @@ The 24 synthetic pages use admission, examination, and operative-note layouts. T
 | SDPA, batch 4 | 14.67 | 16.32 | 17.71 | 143/168 |
 | FlashAttention-2, batch 4 | 15.97 | 15.02 | 17.16 | 149/168 |
 
-Throughput uses the median of three 24-page pass times. Peak memory includes the model weights. A response that fails the JSON schema check counts as seven incorrect fields. At batch 4, FlashAttention-2 processed 8.9% more pages per minute than SDPA. The field score difference came from the JSON format of one page. The results JSON stores accuracy counts and macro-F1 for each field.
+Throughput uses the median of three 24-page pass times. Peak memory includes the model weights. A response that fails the JSON schema check counts as seven incorrect fields. The results JSON stores accuracy counts and macro-F1 for each field.
+
+At batch 1, FlashAttention-2 used 0.69 GiB less peak memory than eager attention, and eager finished each page sooner. Batching gave the largest throughput gain. At batch 4, FlashAttention-2 processed 8.9% more pages per minute than SDPA. The profiler confirmed that FlashAttention ran in the vision encoder and language prefill. The SDPA configuration used PyTorch's math backend for language prefill.
+
+FlashAttention-2 at batch 4 matched all 24 eager responses. Its six-field advantage over SDPA at batch 4 came from one page where SDPA returned unknown values in the wrong JSON format. On another page, every configuration used “no fracture” as evidence that amputation was absent. The page left amputation unmentioned. These results describe one model and GPU on controlled synthetic pages. Accuracy on real scans remains open.
+
+## Files
+
+| Path | Contents |
+| --- | --- |
+| [report/Final_Project_Report.pdf](report/Final_Project_Report.pdf) | Three-page report with figures, field-level results, and references |
+| [data/Synthetic_Pages.pdf](data/Synthetic_Pages.pdf) | Browse all 24 synthetic pages |
+| `data/pages/` and [data/reference.json](data/reference.json) | Exact PNG inputs in benchmark order, field labels, and source lines |
+| [results/benchmark.json](results/benchmark.json) | Three passes per configuration, with timings, memory, profiler counts, and generated responses |
+| [src/benchmark.py](src/benchmark.py) | Runs all five configurations and checks prefill operators |
+| [src/dataset.py](src/dataset.py) | Synthetic page generator, prompt, JSON validation, and scoring |
+| [src/check_cuda.py](src/check_cuda.py) | Checks BF16 FlashAttention-2 output against PyTorch's math backend |
+| [src/verify_results.py](src/verify_results.py) | Recomputes extraction scores and summarizes recorded timings without a GPU |
+| [src/build_report.py](src/build_report.py) | Rebuilds the report from the benchmark record |
 
 ## Verify the results or rebuild the report
 
@@ -67,6 +75,6 @@ $model = ".\models\$revision"
 & $gpu src/verify_results.py --results local/benchmark_reproduction.json
 ```
 
-The benchmark uses the delivered images directly. It warms up each configuration, varies their order across rounds, and times each batch through GPU synchronization. Model loading, image preprocessing, and output parsing are outside the timed interval. Raw timings and responses are saved after each pass.
+The benchmark uses the delivered images directly, varies configuration order across rounds, and saves the raw timings and responses after each pass. Timings vary with GPU load and software versions. The report describes the recorded RTX 5090 runs.
 
-Compare the new summary with the table above. Timings vary with GPU load and software versions. The supplied report describes the recorded RTX 5090 runs.
+AI assistance was used for experiment design, coding, and report preparation.
